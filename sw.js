@@ -1,5 +1,5 @@
 // Keeps the page itself on the phone, so that it opens without internet. New VERSION = phones fetch the page again.
-const VERSION = "ledprops-1b-3";
+const VERSION = "ledprops-1b-4";
 const FILES = ["./", "index.html", "page.css", "page.js", "store.js", "tell.js", "log.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 addEventListener("install", e => {
