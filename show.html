@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1015">
+<meta name="apple-mobile-web-app-title" content="LEDprops">
+<title>LEDprops show</title>
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="show.css?v=2-1">
+</head>
+<body>
+<header><button id="tab" type="button" title="Open a show file">Open show</button></header>
+<p id="msg" role="status" hidden></p>
+<main id="list"></main>
+<section id="strip">
+  <div id="name">&nbsp;</div>
+  <div id="time"><span id="now">0:00</span><span id="len">/ 0:00</span></div>
+  <div id="bar" role="slider" aria-label="Time" title="Time" aria-valuemin="0">
+    <div id="track"><div id="fill"></div><div id="band" hidden></div><div id="markA" class="mark" hidden></div><div id="markB" class="mark" hidden></div><div id="head"></div></div>
+  </div>
+  <div class="keys">
+    <button id="back" type="button" title="Back 10 s" aria-label="Back 10 s">−10</button>
+    <button id="stop" type="button" title="Stop" aria-label="Stop"><svg viewBox="0 0 20 20"><path d="M4 4h12v12H4z"/></svg></button>
+    <button id="play" type="button" title="Play" aria-label="Play"><svg viewBox="0 0 20 20"><path id="playicon" d="M5 3l12 7-12 7z"/></svg></button>
+    <button id="next" type="button" title="Next song" aria-label="Next song"><svg viewBox="0 0 20 20"><path d="M3 4l7 6-7 6zM10 4l7 6-7 6zM16.5 4H19v12h-2.5z"/></svg></button>
+    <button id="ahead" type="button" title="Forward 10 s" aria-label="Forward 10 s">+10</button>
+  </div>
+  <div class="keys loops">
+    <button id="a" type="button">A</button>
+    <button id="b" type="button">B</button>
+    <button id="loop" type="button" title="Loop between A and B" aria-label="Loop between A and B">Loop</button>
+    <button id="unloop" type="button" title="Clear the loop" aria-label="Clear the loop">✕</button>
+  </div>
+  <label class="light" title="Brightness"><span aria-hidden="true">&#9728;&#65038;</span><input id="light" type="range" min="0" max="100" step="1" aria-label="Brightness"><output id="percent"></output></label>
+  <footer>
+    <span id="info">2-1</span>
+    <button id="share" type="button">Share log</button>
+    <button id="clear" type="button">Clear log</button>
+  </footer>
+</section>
+<input id="file" type="file" hidden>
+<audio id="audio" playsinline></audio>
+<script type="module" src="show.js?v=2-1"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+/* Look of Perform (main program), for a phone held upright. */
+:root { --bg: #0e1015; --card: #181c25; --card-2: #20252f; --line: #2a3342; --text: #e9ecf3; --muted: #98a2b3; --accent: #f2f4f8; --accent-ink: #0e1015;
+  --on: rgba(255, 255, 255, .10); --on-line: rgba(255, 255, 255, .85); --live: #3fbf6a; --danger: #f87171; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100%; height: 100% }
+body { margin: 0 auto; max-width: 520px; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+  font: 16px system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+button { font: inherit; color: var(--text); background: none; border: 0; min-height: 44px; min-width: 44px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer }
+button:active:not(:disabled) { background: var(--on) }
+button:disabled { color: rgba(255, 255, 255, .28); cursor: default }
+svg { width: 20px; height: 20px; fill: currentColor; vertical-align: middle }
+
+header { flex: none; display: flex; padding: 6px 12px 0 }
+#tab { max-width: 100%; margin-bottom: -1px; position: relative; z-index: 1; padding: 0 30px 0 18px; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-top: 2px solid var(--accent);
+  border-radius: 0 22px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#tab:disabled { color: var(--muted) }
+#msg { flex: none; margin: 0 12px; padding: 6px 14px; background: var(--card); border: 1px solid var(--line); border-bottom: 0; color: var(--danger); font-size: 13px }
+#list { flex: 1; min-height: 0; margin: 0 12px 8px; overflow-y: auto; overscroll-behavior: contain; background: var(--card); border: 1px solid var(--line); position: relative }
+.item { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid #232a36; text-align: left }
+.item.cued { background: var(--on); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600 }
+.item.live { box-shadow: inset 3px 0 0 var(--live) }
+.mk { flex: none; width: 22px; font-size: 12px; color: var(--muted) }
+.live .mk { color: var(--live) }
+.nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ln { flex: none; color: var(--muted); font-weight: 400 }
+.ask { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 14px; background: var(--card-2); border-bottom: 1px solid var(--line) }
+.ask span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.ask button { flex: none; padding: 0 12px }
+.ask .yes { background: var(--accent); color: var(--accent-ink) }
+
+#strip { flex: none; background: var(--card); border-top: 1px solid var(--line); padding: 6px 12px calc(2px + env(safe-area-inset-bottom)) }
+#name { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#time { display: flex; align-items: baseline; gap: 10px }
+#now { font-size: 40px; line-height: 1.1; font-weight: 600 }
+#len { font-size: 16px; color: var(--muted) }
+#bar { height: 44px; display: flex; align-items: flex-end; padding-bottom: 10px; margin: 0 4px; touch-action: none; cursor: pointer }
+#track { position: relative; width: 100%; height: 16px; background: var(--line) }
+#track > div { position: absolute; top: 0; bottom: 0; pointer-events: none }
+#fill { left: 0; background: #737a86 }
+#band { background: rgba(255, 255, 255, .08) }
+#band.on { background: rgba(255, 255, 255, .28) }
+.mark { width: 2px; margin-left: -1px; background: var(--accent) }
+.mark::before { position: absolute; top: -13px; padding: 0 4px; font-size: 10px; font-weight: 600; line-height: 13px; background: var(--accent); color: var(--accent-ink) }
+#markA::before { content: "A"; left: 0 }
+#markB::before { content: "B"; right: 0 }
+#track > #head { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5) }
+.keys { display: flex; align-items: flex-end; gap: 4px }
+.keys button { flex: 1; min-height: 48px }
+#stop, #next { background: #283040 }
+#play { flex: 1.8; min-height: 56px; background: var(--accent); color: var(--accent-ink); border-radius: 0 12px 0 0 }
+#play:active:not(:disabled) { background: #c9ced8 }
+#play:disabled { background: #26282d; color: rgba(255, 255, 255, .28) }
+.loops { margin-top: 6px }
+.loops button { min-height: 44px }
+.loops button.on { background: var(--on); box-shadow: inset 0 0 0 1px var(--on-line) }
+.light { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px }
+.light input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none }
+.light output { width: 44px; text-align: right; font-size: 14px; color: var(--muted) }
+footer { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted) }
+#info { flex: 1 }
+footer button { color: var(--muted); font-size: 13px; padding: 0 10px }
