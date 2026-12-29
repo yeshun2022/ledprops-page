@@ -1,0 +1,24 @@
+* { box-sizing: border-box }
+body { font: 18px system-ui; background: #111; color: #eee; margin: 0 auto; max-width: 520px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  padding: calc(20px + env(safe-area-inset-top)) 20px calc(12px + env(safe-area-inset-bottom)) }
+main { flex: 1 }
+h1 { font-size: 26px; margin: 0; overflow-wrap: anywhere }
+#time { font-size: 22px; color: #aaa; margin: 4px 0 16px; font-variant-numeric: tabular-nums }
+button, .button { font: inherit; border: 0; border-radius: 10px; padding: 14px 18px; background: #2b6; color: #000; cursor: pointer; touch-action: manipulation }
+button:disabled { opacity: .35 }
+.grey { background: #333; color: #eee }
+.row { display: flex; gap: 8px }
+.row button { flex: 1 }
+ul { list-style: none; margin: 20px 0; padding: 0 }
+li { display: flex; border-top: 1px solid #333 }
+li button { background: none; color: #eee; padding: 14px 8px }
+li .song { flex: 1; text-align: left; display: flex; justify-content: space-between; gap: 12px; min-width: 0 }
+li .song span:first-child { overflow-wrap: anywhere; min-width: 0 }
+li .song span:last-child, li .remove { color: #999 }
+li.on .song span:first-child { color: #3d8; font-weight: 600 }
+.button { display: inline-block }
+.button input { position: absolute; opacity: 0; width: 1px; height: 1px }
+#msg { color: #fb5; min-height: 1.4em }
+footer { display: flex; align-items: center; gap: 8px; color: #888; font-size: 14px }
+#info { flex: 1 }
+.small { font-size: 14px; padding: 8px 12px; background: #222; color: #bbb }
