@@ -1,8 +1,9 @@
 import * as store from "./store.js";
 import * as tell from "./tell.js";
+import * as silence from "./silence.js";
 import { audio, log, text, clear } from "./log.js";
 
-const VERSION = "1b-6";
+const VERSION = "1b-7";
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -19,7 +20,7 @@ function refreshSoon() {
 }
 
 function select(i, why) {
-  timers.forEach(clearTimeout); wish = null;
+  timers.forEach(clearTimeout); wish = null; silence.off();
   at = i;
   const s = songs[i];
   audio.src = s.url; audio.load();
@@ -30,21 +31,22 @@ function select(i, why) {
 }
 
 function start(why) {
-  log("play", why); tell.hold(audio, false);
+  log("play", why);
   audio.play().catch(e => { log("PLAYERR", e); say("Sound did not start"); });
 }
 
 // Sound that claims to play but stands still for 2.5 s: say so to the iPhone, or the props run on without music.
-let seen = -1, still = 0;
+let seen = -1, still = 0, beat = Date.now();
 setInterval(() => {
+  beat = Date.now(); silence.check();
   if (audio.paused || audio.currentTime !== seen) { seen = audio.currentTime; still = 0; return; }
   if (++still < 5) return;
-  still = 0; stopped = true; log("STUCK", "session " + navigator.audioSession?.state); if (document.hidden) tell.hold(audio, true); audio.pause(); say("Sound did not start");
+  still = 0; stopped = true; log("STUCK", "session " + navigator.audioSession?.state); tell.hold(audio, true); audio.pause(); say("Sound did not start");
 }, 500);
 
 let stopped = true;
-function play(why) { if (at < 0) return; stopped = false; say(""); start(why); }
-function pause(why) { stopped = true; log("pause", why); audio.pause(); }
+function play(why) { if (at < 0) return; stopped = false; say(""); silence.prime(); start(why); }
+function pause(why) { stopped = true; log("pause", why); tell.hold(audio, true); silence.on(); audio.pause(); }
 
 // quick jumps add up from the wished position; Safari sometimes drops one of two close jumps: then ask again
 let wish = null, wishTimer = 0, again = 0, asked = 0;
@@ -57,7 +59,8 @@ function to(t, why) {
 }
 const by = (d, why) => to((wish ?? audio.currentTime) + d, why);
 
-audio.onplaying = () => { if (trying) return; tell.state(audio); refreshSoon(); log("playing"); draw(); };
+function running() { silence.off(); tell.state(audio); tell.hold(audio, false); refreshSoon(); draw(); }
+audio.onplaying = () => { if (trying) return; log("playing"); running(); };
 audio.onpause = () => { if (audio.ended) return; tell.state(audio); log("paused"); draw(); };
 audio.onseeked = () => {
   if (wish !== null) {
@@ -69,7 +72,7 @@ audio.onseeked = () => {
 audio.onended = () => {
   log("ended");
   if (at + 1 < songs.length) { select(at + 1, "next"); start("next"); }
-  else { stopped = true; tell.state(audio); if (document.hidden) tell.hold(audio, true); draw(); }
+  else { stopped = true; tell.state(audio); tell.hold(audio, true); draw(); }
 };
 audio.onerror = () => { if (at >= 0) { log("AUDIOERR", audio.error?.code + " " + audio.error?.message); say("Song can't be played"); } };
 audio.ontimeupdate = time;
@@ -78,25 +81,27 @@ setInterval(() => { if (!audio.paused) log("still"); }, 30000);
 $("play").onclick = () => audio.paused ? play("page") : pause("page");
 $("back").onclick = () => by(-10, "page");
 $("ahead").onclick = () => by(10, "page");
-// Play while locked: iOS (icon, Safari 26.6.1) says "playing" but gives no sound, and if the page does nothing it switches to another app after 5 s.
-// So really start: if the sound runs, fine; if not, pause again and stay on the lock screen as "Unlock to play".
+// Play while locked: start and look whether the sound really runs (icon, Safari 26.6.1: it said "playing" and stood still). If not, back to the pause.
+// While silence runs iOS takes the page for playing, so its button sends "pause" for Play.
 let trying = false;
 function playLocked() {
   if (at < 0 || trying || !audio.paused) return;
-  const from = audio.currentTime;
-  trying = true; log("try", "play, lock screen"); tell.hold(audio, true);
+  if (Date.now() - beat > 3000) { log("late", "play, lock screen"); return; }  // the page was asleep: an old tap must not start the music now
+  const from = audio.currentTime, t0 = Date.now();
+  trying = true; log("try", "play, lock screen");
   audio.play().catch(e => log("try failed", e));
-  setTimeout(() => {
-    trying = false;
-    if (audio.paused) return tell.state(audio);
-    if (audio.currentTime - from > .2) { stopped = false; log("play", "lock screen"); tell.hold(audio, false); refreshSoon(); draw(); }
-    else { log("no sound", "lock screen"); audio.pause(); }
-  }, 1500);
+  const look = setInterval(() => {
+    const runs = !audio.paused && audio.currentTime - from > .2;
+    if (!runs && Date.now() - t0 < 1500) return;
+    clearInterval(look); trying = false;
+    if (runs) { stopped = false; log("play", "lock screen"); running(); }
+    else { log("no sound", "lock screen"); audio.pause(); silence.on(); }
+  }, 100);
 }
-document.addEventListener("visibilitychange", () => { if (at >= 0 && audio.paused) tell.hold(audio, document.hidden); });
+const locked = () => audio.paused || trying ? playLocked() : pause("lock screen");
 tell.onButtons({
   play: () => document.hidden ? playLocked() : play("control centre"),
-  pause: () => { if (document.hidden) tell.hold(audio, true); pause("lock screen"); },
+  pause: () => document.hidden ? locked() : pause("control centre"),
   seekbackward: () => by(-10, "lock screen"), seekforward: () => by(10, "lock screen"),
   seekto: d => to(d.seekTime, "lock screen"),
 }, k => log("no button", k));
@@ -153,7 +158,7 @@ async function drop(i) {
   log("removed", songs[i].name);
   const [s] = songs.splice(i, 1);
   if (i === at) {
-    stopped = true; timers.forEach(clearTimeout); at = -1; audio.pause();
+    stopped = true; silence.off(); timers.forEach(clearTimeout); at = -1; audio.pause();
     if (songs.length) select(Math.min(i, songs.length - 1), "removed"); else { audio.removeAttribute("src"); audio.load(); }
   } else if (i < at) at--;
   URL.revokeObjectURL(s.url); draw();

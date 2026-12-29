@@ -1,6 +1,6 @@
 // Keeps the page itself on the phone, so that it opens without internet. New VERSION = phones fetch the page again.
-const VERSION = "ledprops-1b-6";
-const FILES = ["./", "index.html", "page.css", "page.js", "store.js", "tell.js", "log.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const VERSION = "ledprops-1b-7";
+const FILES = ["./", "index.html", "page.css", "page.js", "store.js", "tell.js", "log.js", "silence.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => skipWaiting()));
