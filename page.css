@@ -19,6 +19,6 @@ li.on .song span:first-child { color: #3d8; font-weight: 600 }
 .button { display: inline-block }
 .button input { position: absolute; opacity: 0; width: 1px; height: 1px }
 #msg { color: #fb5; min-height: 1.4em }
-footer { display: flex; align-items: center; gap: 8px; color: #888; font-size: 14px }
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #888; font-size: 14px }
 #info { flex: 1 }
-.small { font-size: 14px; padding: 8px 12px; background: #222; color: #bbb }
+.small { border: 0; border-radius: 10px; font-family: inherit; font-size: 14px; padding: 8px 12px; background: #222; color: #bbb }

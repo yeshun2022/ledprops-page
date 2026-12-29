@@ -2,7 +2,7 @@ import * as store from "./store.js";
 import * as tell from "./tell.js";
 import { audio, log, text, clear } from "./log.js";
 
-const VERSION = "1b-2";
+const VERSION = "1b-3";
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -29,13 +29,45 @@ function select(i, why) {
   draw();
 }
 
-function start(why) {
-  const from = audio.currentTime, i = at;
-  log("play", why);
-  audio.play().catch(e => { log("PLAYERR", e); say("Sound did not start"); });
-  // sound that claims to play but stands still is the fault reported for home-screen apps
-  setTimeout(() => { if (i === at && !stopped && Math.abs(audio.currentTime - from) < .05) { log("STUCK", "no progress after 2 s"); say("Sound did not start"); } }, 2000);
+// Locked iPhone, page opened from its icon (Safari 26.6.1): Play after a pause says "playing" but the sound stands still.
+// Four ways to compare: plain; session = tell iOS that this page plays music; reload = load the song again before Play;
+// silent = a second, silent sound runs from the first Play on, so that iOS never closes the sound channel.
+let mode = localStorage.getItem("ledprops-mode") || "plain", silence = null;
+function useMode(m) {
+  mode = m; $("mode").value = m;
+  if (navigator.audioSession) try { navigator.audioSession.type = m === "session" ? "playback" : "auto"; } catch (e) { log("session type", e); }
+  if (m !== "silent") silence?.pause();
+  log("mode", m + ", session " + navigator.audioSession?.type + " " + navigator.audioSession?.state);
 }
+$("mode").onchange = () => { localStorage.setItem("ledprops-mode", $("mode").value); useMode($("mode").value); };
+
+function silentSound() {
+  const n = 16000, v = new DataView(new ArrayBuffer(44 + n)), word = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  word(0, "RIFF"); v.setUint32(4, 36 + n, true); word(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); word(36, "data"); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  const a = new Audio(URL.createObjectURL(new Blob([v], { type: "audio/wav" })));
+  a.loop = true; return a;
+}
+
+function start(why) {
+  log("play", why);
+  if (mode === "silent") { silence ??= silentSound(); if (silence.paused) silence.play().then(() => log("silence on"), e => log("PLAYERR", "silence " + e)); }
+  if (mode === "reload" && audio.currentTime > 0) {
+    const t = audio.currentTime;
+    audio.src = songs[at].url; audio.load();
+    audio.addEventListener("loadedmetadata", () => { audio.currentTime = t; }, { once: true });
+  }
+  audio.play().catch(e => { log("PLAYERR", e); if (e.name !== "AbortError") say("Sound did not start"); });
+}
+
+// Sound that claims to play but stands still for 2.5 s: say so to the iPhone, or the props run on without music.
+let seen = -1, still = 0;
+setInterval(() => {
+  if (audio.paused || audio.currentTime !== seen) { seen = audio.currentTime; still = 0; return; }
+  if (++still < 5) return;
+  still = 0; stopped = true; log("STUCK", mode + ", session " + navigator.audioSession?.state); audio.pause(); say("Sound did not start");
+}, 500);
 
 let stopped = true;
 function play(why) { if (at < 0) return; stopped = false; say(""); start(why); }
@@ -168,6 +200,7 @@ log("OPEN", VERSION + (standalone ? ", icon" : ", browser tab") + (navigator.onL
 log("phone", navigator.userAgent);
 log("can", "media session " + tell.possible + ", position " + !!navigator.mediaSession?.setPositionState + ", audio session " + ("audioSession" in navigator) + ", service worker " + ("serviceWorker" in navigator) + ", persist " + !!navigator.storage?.persist + ", share " + !!navigator.canShare);
 $("info").textContent = VERSION;
+useMode(mode);
 offline();
 try {
   await store.open(); songs = (await store.all()).map(item);
