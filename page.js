@@ -2,7 +2,7 @@ import * as store from "./store.js";
 import * as tell from "./tell.js";
 import { audio, log, text, clear } from "./log.js";
 
-const VERSION = "1b-4";
+const VERSION = "1b-5";
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -78,12 +78,14 @@ setInterval(() => { if (!audio.paused) log("still"); }, 30000);
 $("play").onclick = () => audio.paused ? play("page") : pause("page");
 $("back").onclick = () => by(-10, "page");
 $("ahead").onclick = () => by(10, "page");
+// Locked, the iPhone only shows the song: every button there is ignored, the user unlocks and uses the page (user 2026-12-30).
+// iOS gives no sound after a Play there anyway (icon, Safari 26.6.1).
+const seenOnly = (name, f) => d => { if (document.hidden) { log("ignored", name + ", lock screen"); tell.state(audio); } else f(d); };
 tell.onButtons({
-  // locked, iOS says "playing" after this but gives no sound (icon, Safari 26.6.1, 2026-12-30): Play only on the page
-  play: () => { if (document.hidden) { log("play ignored", "lock screen"); tell.state(audio); } else play("control centre"); },
-  pause: () => pause("lock screen"),
-  seekbackward: () => by(-10, "lock screen"), seekforward: () => by(10, "lock screen"),
-  seekto: d => to(d.seekTime, "lock screen"),
+  play: seenOnly("play", () => play("control centre")),
+  pause: seenOnly("pause", () => pause("control centre")),
+  seekbackward: seenOnly("-10", () => by(-10, "control centre")), seekforward: seenOnly("+10", () => by(10, "control centre")),
+  seekto: seenOnly("time", d => to(d.seekTime, "control centre")),
 }, k => log("no button", k));
 
 // ---- list
