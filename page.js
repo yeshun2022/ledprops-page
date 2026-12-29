@@ -2,7 +2,7 @@ import * as store from "./store.js";
 import * as tell from "./tell.js";
 import { audio, log, text, clear } from "./log.js";
 
-const VERSION = "1b-5";
+const VERSION = "1b-6";
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -30,7 +30,7 @@ function select(i, why) {
 }
 
 function start(why) {
-  log("play", why);
+  log("play", why); tell.hold(audio, false);
   audio.play().catch(e => { log("PLAYERR", e); say("Sound did not start"); });
 }
 
@@ -39,7 +39,7 @@ let seen = -1, still = 0;
 setInterval(() => {
   if (audio.paused || audio.currentTime !== seen) { seen = audio.currentTime; still = 0; return; }
   if (++still < 5) return;
-  still = 0; stopped = true; log("STUCK", "session " + navigator.audioSession?.state); audio.pause(); say("Sound did not start");
+  still = 0; stopped = true; log("STUCK", "session " + navigator.audioSession?.state); if (document.hidden) tell.hold(audio, true); audio.pause(); say("Sound did not start");
 }, 500);
 
 let stopped = true;
@@ -57,7 +57,7 @@ function to(t, why) {
 }
 const by = (d, why) => to((wish ?? audio.currentTime) + d, why);
 
-audio.onplaying = () => { tell.state(audio); refreshSoon(); log("playing"); draw(); };
+audio.onplaying = () => { if (trying) return; tell.state(audio); refreshSoon(); log("playing"); draw(); };
 audio.onpause = () => { if (audio.ended) return; tell.state(audio); log("paused"); draw(); };
 audio.onseeked = () => {
   if (wish !== null) {
@@ -69,7 +69,7 @@ audio.onseeked = () => {
 audio.onended = () => {
   log("ended");
   if (at + 1 < songs.length) { select(at + 1, "next"); start("next"); }
-  else { stopped = true; tell.state(audio); draw(); }
+  else { stopped = true; tell.state(audio); if (document.hidden) tell.hold(audio, true); draw(); }
 };
 audio.onerror = () => { if (at >= 0) { log("AUDIOERR", audio.error?.code + " " + audio.error?.message); say("Song can't be played"); } };
 audio.ontimeupdate = time;
@@ -78,14 +78,27 @@ setInterval(() => { if (!audio.paused) log("still"); }, 30000);
 $("play").onclick = () => audio.paused ? play("page") : pause("page");
 $("back").onclick = () => by(-10, "page");
 $("ahead").onclick = () => by(10, "page");
-// Locked, the iPhone only shows the song: every button there is ignored, the user unlocks and uses the page (user 2026-12-30).
-// iOS gives no sound after a Play there anyway (icon, Safari 26.6.1).
-const seenOnly = (name, f) => d => { if (document.hidden) { log("ignored", name + ", lock screen"); tell.state(audio); } else f(d); };
+// Play while locked: iOS (icon, Safari 26.6.1) says "playing" but gives no sound, and if the page does nothing it switches to another app after 5 s.
+// So really start: if the sound runs, fine; if not, pause again and stay on the lock screen as "Unlock to play".
+let trying = false;
+function playLocked() {
+  if (at < 0 || trying || !audio.paused) return;
+  const from = audio.currentTime;
+  trying = true; log("try", "play, lock screen"); tell.hold(audio, true);
+  audio.play().catch(e => log("try failed", e));
+  setTimeout(() => {
+    trying = false;
+    if (audio.paused) return tell.state(audio);
+    if (audio.currentTime - from > .2) { stopped = false; log("play", "lock screen"); tell.hold(audio, false); refreshSoon(); draw(); }
+    else { log("no sound", "lock screen"); audio.pause(); }
+  }, 1500);
+}
+document.addEventListener("visibilitychange", () => { if (at >= 0 && audio.paused) tell.hold(audio, document.hidden); });
 tell.onButtons({
-  play: seenOnly("play", () => play("control centre")),
-  pause: seenOnly("pause", () => pause("control centre")),
-  seekbackward: seenOnly("-10", () => by(-10, "control centre")), seekforward: seenOnly("+10", () => by(10, "control centre")),
-  seekto: seenOnly("time", d => to(d.seekTime, "control centre")),
+  play: () => document.hidden ? playLocked() : play("control centre"),
+  pause: () => { if (document.hidden) tell.hold(audio, true); pause("lock screen"); },
+  seekbackward: () => by(-10, "lock screen"), seekforward: () => by(10, "lock screen"),
+  seekto: d => to(d.seekTime, "lock screen"),
 }, k => log("no button", k));
 
 // ---- list
