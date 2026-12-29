@@ -1,9 +1,8 @@
 import * as store from "./store.js";
 import * as tell from "./tell.js";
-import * as silence from "./silence.js";
 import { audio, log, text, clear } from "./log.js";
 
-const VERSION = "1b-7";
+const VERSION = "1b-8";
 const $ = id => document.getElementById(id);
 const say = t => { $("msg").textContent = t; };
 const clock = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -20,7 +19,7 @@ function refreshSoon() {
 }
 
 function select(i, why) {
-  timers.forEach(clearTimeout); wish = null; silence.off();
+  timers.forEach(clearTimeout); wish = null;
   at = i;
   const s = songs[i];
   audio.src = s.url; audio.load();
@@ -36,17 +35,22 @@ function start(why) {
 }
 
 // Sound that claims to play but stands still for 2.5 s: say so to the iPhone, or the props run on without music.
-let seen = -1, still = 0, beat = Date.now();
+let seen = -1, still = 0, beat = Date.now(), woke = 0;
 setInterval(() => {
-  beat = Date.now(); silence.check();
+  if (asleep()) woke = Date.now();
+  beat = Date.now();
   if (audio.paused || audio.currentTime !== seen) { seen = audio.currentTime; still = 0; return; }
   if (++still < 5) return;
   still = 0; stopped = true; log("STUCK", "session " + navigator.audioSession?.state); tell.hold(audio, true); audio.pause(); say("Sound did not start");
 }, 500);
 
+// iOS puts a locked page without sound to sleep; a tap from that time arrives only at waking, before or just after the timer above
+const asleep = () => Date.now() - beat > 3000;
+const late = () => asleep() || Date.now() - woke < 1000;
+
 let stopped = true;
-function play(why) { if (at < 0) return; stopped = false; say(""); silence.prime(); start(why); }
-function pause(why) { stopped = true; log("pause", why); tell.hold(audio, true); silence.on(); audio.pause(); }
+function play(why) { if (at < 0) return; stopped = false; say(""); start(why); }
+function pause(why) { stopped = true; log("pause", why); tell.hold(audio, true); audio.pause(); }
 
 // quick jumps add up from the wished position; Safari sometimes drops one of two close jumps: then ask again
 let wish = null, wishTimer = 0, again = 0, asked = 0;
@@ -59,7 +63,7 @@ function to(t, why) {
 }
 const by = (d, why) => to((wish ?? audio.currentTime) + d, why);
 
-function running() { silence.off(); tell.state(audio); tell.hold(audio, false); refreshSoon(); draw(); }
+function running() { tell.state(audio); tell.hold(audio, false); refreshSoon(); draw(); }
 audio.onplaying = () => { if (trying) return; log("playing"); running(); };
 audio.onpause = () => { if (audio.ended) return; tell.state(audio); log("paused"); draw(); };
 audio.onseeked = () => {
@@ -82,11 +86,11 @@ $("play").onclick = () => audio.paused ? play("page") : pause("page");
 $("back").onclick = () => by(-10, "page");
 $("ahead").onclick = () => by(10, "page");
 // Play while locked: start and look whether the sound really runs (icon, Safari 26.6.1: it said "playing" and stood still). If not, back to the pause.
-// While silence runs iOS takes the page for playing, so its button sends "pause" for Play.
+// No silent sound during the pause (1b-7): the iPhone then says "paused" while the song plays, and the props stay without light.
 let trying = false;
 function playLocked() {
   if (at < 0 || trying || !audio.paused) return;
-  if (Date.now() - beat > 3000) { log("late", "play, lock screen"); return; }  // the page was asleep: an old tap must not start the music now
+  if (late()) { log("late", "play, lock screen"); return; }  // an old tap must not start the music now
   const from = audio.currentTime, t0 = Date.now();
   trying = true; log("try", "play, lock screen");
   audio.play().catch(e => log("try failed", e));
@@ -95,13 +99,12 @@ function playLocked() {
     if (!runs && Date.now() - t0 < 1500) return;
     clearInterval(look); trying = false;
     if (runs) { stopped = false; log("play", "lock screen"); running(); }
-    else { log("no sound", "lock screen"); audio.pause(); silence.on(); }
+    else { log("no sound", "lock screen"); audio.pause(); }
   }, 100);
 }
-const locked = () => audio.paused || trying ? playLocked() : pause("lock screen");
 tell.onButtons({
   play: () => document.hidden ? playLocked() : play("control centre"),
-  pause: () => document.hidden ? locked() : pause("control centre"),
+  pause: () => pause(document.hidden ? "lock screen" : "control centre"),
   seekbackward: () => by(-10, "lock screen"), seekforward: () => by(10, "lock screen"),
   seekto: d => to(d.seekTime, "lock screen"),
 }, k => log("no button", k));
@@ -158,7 +161,7 @@ async function drop(i) {
   log("removed", songs[i].name);
   const [s] = songs.splice(i, 1);
   if (i === at) {
-    stopped = true; silence.off(); timers.forEach(clearTimeout); at = -1; audio.pause();
+    stopped = true; timers.forEach(clearTimeout); at = -1; audio.pause();
     if (songs.length) select(Math.min(i, songs.length - 1), "removed"); else { audio.removeAttribute("src"); audio.load(); }
   } else if (i < at) at--;
   URL.revokeObjectURL(s.url); draw();
