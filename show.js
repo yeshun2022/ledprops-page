@@ -1,9 +1,9 @@
 // The show page: one show, its set list and the playback strip, as Perform in the main program. The prop is told through telltale.js.
-import * as showfile from "./showfile.js?v=2-2";
-import * as tell from "./telltale.js?v=2-2";
-import { audio, log, text, clear } from "./showlog.js?v=2-2";
+import * as showfile from "./showfile.js?v=2-3";
+import * as tell from "./telltale.js?v=2-3";
+import { audio, log, text, clear } from "./showlog.js?v=2-3";
 
-const VERSION = "2-2", SKIP = 10, LOOP = 10, LOOP_MIN = 2;   // s; 2 = the shortest loop tried with the prop
+const VERSION = "2-3", SKIP = 10, LOOP = 10, LOOP_MIN = 2;   // s; 2 = the shortest loop tried with the prop
 const PLAY = "M5 3l12 7-12 7z", PAUSE = "M5 3h4v14H5zM11 3h4v14h-4z";
 const $ = id => document.getElementById(id);
 const put = (e, k, v) => { if (e[k] !== v) e[k] = v; };
@@ -38,7 +38,7 @@ function send(position) {
 let timers = [];
 function quiet() { timers.forEach(clearTimeout); timers = []; }
 function refreshSoon() {
-  // the iPhone sometimes loses a jump; a new message 1 s and 2.2 s later sets the position right (bench 2026-12-29)
+  // the iPhone sometimes loses a jump; a new message 1 s and 2.2 s later sets the position right (bench 2026-12-39)
   quiet();
   timers = [1000, 2200].map(ms => setTimeout(() => { if (!audio.paused) send(); }, ms));
 }
