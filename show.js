@@ -1,9 +1,9 @@
 // The show page: one show, its set list and the playback strip, as Perform in the main program. The prop is told through telltale.js.
-import * as showfile from "./showfile.js?v=2-3";
-import * as tell from "./telltale.js?v=2-3";
-import { audio, log, text, clear } from "./showlog.js?v=2-3";
+import * as showfile from "./showfile.js?v=2-4";
+import * as tell from "./telltale.js?v=2-4";
+import { audio, log, text, clear } from "./showlog.js?v=2-4";
 
-const VERSION = "2-3", SKIP = 10, LOOP = 10, LOOP_MIN = 2;   // s; 2 = the shortest loop tried with the prop
+const VERSION = "2-4", SKIP = 10, LOOP = 10, LOOP_MIN = 2;   // s; 2 = the shortest loop tried with the prop
 const PLAY = "M5 3l12 7-12 7z", PAUSE = "M5 3h4v14H5zM11 3h4v14h-4z";
 const $ = id => document.getElementById(id);
 const put = (e, k, v) => { if (e[k] !== v) e[k] = v; };
@@ -33,12 +33,12 @@ function send(position) {
   if (at < 0) return;
   const s = songs[at];
   position ??= audio.ended ? length() : audio.currentTime;
-  tell.send(audio, { id: s.id, name: s.name, position, level: level(), state: st });
+  tell.send(audio, { id: s.id, name: s.name, position, level: level(), state: st, loop: looping() ? { A, B, pause: restMs } : null });
 }
 let timers = [];
 function quiet() { timers.forEach(clearTimeout); timers = []; }
 function refreshSoon() {
-  // the iPhone sometimes loses a jump; a new message 1 s and 2.2 s later sets the position right (bench 2026-12-39)
+  // the iPhone sometimes loses a jump; a new message 1 s and 2.2 s later sets the position right (bench 2026-12-49)
   quiet();
   timers = [1000, 2200].map(ms => setTimeout(() => { if (!audio.paused) send(); }, ms));
 }
@@ -49,11 +49,19 @@ let pull = null;           // {A, B} while an end is dragged
 const looping = () => A !== null;
 const outside = t => looping() && (t >= B || t < A - .05);
 const intoLoop = t => outside(t) ? A : t;
+// The props restart by themselves; how long the sound needs from the end to the start is measured from one restart to the next.
+let restMs = 300, lastWrap = null;   // ms; 300 until measured (bench: 200-370)
+function wrap() {
+  const o = performance.now() - audio.currentTime * 1000, d = lastWrap === null ? -1 : o - lastWrap - (B - A) * 1000;
+  if (d >= 0 && d <= 1500) { restMs = Math.round(d); log("loop", "pause " + restMs + " ms"); }
+  lastWrap = o; to(A, "loop");
+}
+function newLoop() { lastWrap = null; if (st === "P") send(); }   // ends changed, on or off: tell the props
 let aimed = 0;
 function wrapCheck() {
   if (audio.paused || audio.seeking || trying || wish !== null || !looping()) return;
   const t = audio.currentTime;
-  if (outside(t)) { to(A, "loop"); return; }
+  if (outside(t)) { wrap(); return; }
   clearTimeout(aimed);
   if (B - t < .06) aimed = setTimeout(wrapCheck, (B - t) * 1000 + 2);
 }
@@ -61,10 +69,10 @@ setInterval(() => { wrapCheck(); if (!audio.paused) time(); }, 50);
 function toggleLoop() {   // on: from the shown time, LOOP long (at the end: the last LOOP)
   const d = length();
   if (at < 0 || !d) return;
-  if (looping()) { A = B = pull = null; log("loop", "off"); draw(); return; }
+  if (looping()) { A = B = pull = null; log("loop", "off"); newLoop(); draw(); return; }
   const t = Math.min(d, audio.ended ? d : wish ?? audio.currentTime);
   A = d - t < LOOP_MIN ? Math.max(0, d - LOOP) : t; B = Math.min(d, t + LOOP);
-  log("loop", "on " + A.toFixed(3) + " " + B.toFixed(3)); draw();
+  log("loop", "on " + A.toFixed(3) + " " + B.toFixed(3)); newLoop(); draw();
 }
 function grip(id, key) {   // one end of the loop; it counts from the release on
   const m = $(id);
@@ -76,7 +84,7 @@ function grip(id, key) {   // one end of the loop; it counts from the release on
   const end = keep => {
     m.classList.remove("drag");
     if (!pull) return;
-    if (keep) { A = pull.A; B = pull.B; log("loop", "ends " + A.toFixed(3) + " " + B.toFixed(3)); }
+    if (keep) { A = pull.A; B = pull.B; log("loop", "ends " + A.toFixed(3) + " " + B.toFixed(3)); newLoop(); }
     pull = null; draw();
   };
   m.onpointerdown = e => { e.stopPropagation(); if (!e.isPrimary || !looping()) return; m.setPointerCapture(e.pointerId); pull = { A, B }; m.classList.add("drag"); };
@@ -115,7 +123,7 @@ function start(why) {
 }
 function play(why) { if (at < 0) return; say(""); prepare(); start(why); }
 function pause(why) {
-  log("pause", why);
+  log("pause", why); lastWrap = null;
   quiet(); clearTimeout(aimed);
   if (st === "P") { st = "H"; send(); }
   audio.pause(); draw();
@@ -147,6 +155,7 @@ let wish = null, wishTimer = 0, again = 0, asked = 0;
 function to(t, why) {
   if (at < 0 || !(audio.duration > 0)) return;
   if (why !== "loop") {
+    lastWrap = null;
     t = Math.max(0, Math.min(audio.duration - 1, t));
     if (!audio.paused || audio.ended) t = intoLoop(t);   // paused or stopped: only the start position moves, Play brings it into the loop
   }
@@ -175,7 +184,7 @@ audio.onseeked = () => {
 };
 audio.onended = () => {
   log("ended");
-  if (looping()) { to(A, "loop"); start("loop"); return; }   // B is the end of the song
+  if (looping()) { wrap(); start("loop"); return; }   // B is the end of the song
   quiet(); st = "H"; send(length()); draw();
 };
 audio.onloadedmetadata = () => { tell.state(audio); time(); };
