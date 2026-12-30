@@ -1,9 +1,9 @@
 // The show page: one show, its set list and the playback strip, as Perform in the main program. The prop is told through telltale.js.
-import * as showfile from "./showfile.js?v=2-1";
-import * as tell from "./telltale.js?v=2-1";
-import { audio, log, text, clear } from "./showlog.js?v=2-1";
+import * as showfile from "./showfile.js?v=2-2";
+import * as tell from "./telltale.js?v=2-2";
+import { audio, log, text, clear } from "./showlog.js?v=2-2";
 
-const VERSION = "2-1", SKIP = 10;
+const VERSION = "2-2", SKIP = 10, LOOP = 10, LOOP_MIN = 2;   // s; 2 = the shortest loop tried with the prop
 const PLAY = "M5 3l12 7-12 7z", PAUSE = "M5 3h4v14H5zM11 3h4v14h-4z";
 const $ = id => document.getElementById(id);
 const put = (e, k, v) => { if (e[k] !== v) e[k] = v; };
@@ -19,7 +19,7 @@ const length = () => audio.duration > 0 && audio.duration < Infinity ? audio.dur
 const stored = Number(localStorage.getItem("ledprops-show-light") ?? 100);
 $("light").value = stored >= 0 && stored <= 100 ? stored : 100;
 const level = () => Math.round(255 * ($("light").value / 100) ** 2);
-const percent = () => { $("percent").textContent = $("light").value + "%"; };
+const percent = () => { $("percent").textContent = $("light").value + " %"; };
 let lightSent = 0, lightTimer = 0;
 $("light").oninput = () => {
   percent(); localStorage.setItem("ledprops-show-light", $("light").value);
@@ -44,8 +44,9 @@ function refreshSoon() {
 }
 
 // ---- loop
-let A = null, B = null, loopOn = false;
-const looping = () => loopOn && A !== null && B !== null && B > A;
+let A = null, B = null;    // the loop is on while it has ends
+let pull = null;           // {A, B} while an end is dragged
+const looping = () => A !== null;
 const outside = t => looping() && (t >= B || t < A - .05);
 const intoLoop = t => outside(t) ? A : t;
 let aimed = 0;
@@ -57,21 +58,36 @@ function wrapCheck() {
   if (B - t < .06) aimed = setTimeout(wrapCheck, (B - t) * 1000 + 2);
 }
 setInterval(() => { wrapCheck(); if (!audio.paused) time(); }, 50);
-function mark(which) {
-  if (at < 0) return;
-  const t = audio.ended ? length() : wish ?? audio.currentTime;
-  if (which === "A") A = t; else B = t;
-  log("loop", which + " " + t.toFixed(3)); say(""); draw();
+function toggleLoop() {   // on: from the shown time, LOOP long (at the end: the last LOOP)
+  const d = length();
+  if (at < 0 || !d) return;
+  if (looping()) { A = B = pull = null; log("loop", "off"); draw(); return; }
+  const t = Math.min(d, audio.ended ? d : wish ?? audio.currentTime);
+  A = d - t < LOOP_MIN ? Math.max(0, d - LOOP) : t; B = Math.min(d, t + LOOP);
+  log("loop", "on " + A.toFixed(3) + " " + B.toFixed(3)); draw();
 }
-function toggleLoop() {
-  if (!loopOn && (A === null || B === null || B <= A)) { say("Set a loop start and a later loop end first."); return; }
-  loopOn = !loopOn; say(""); log("loop", loopOn ? "on " + A.toFixed(3) + " " + B.toFixed(3) : "off"); draw();
+function grip(id, key) {   // one end of the loop; it counts from the release on
+  const m = $(id);
+  const move = e => {
+    const t = under(e), least = Math.min(LOOP_MIN, length());
+    pull[key] = key === "A" ? Math.max(0, Math.min(t, pull.B - least)) : Math.min(length(), Math.max(t, pull.A + least));
+    draw();
+  };
+  const end = keep => {
+    m.classList.remove("drag");
+    if (!pull) return;
+    if (keep) { A = pull.A; B = pull.B; log("loop", "ends " + A.toFixed(3) + " " + B.toFixed(3)); }
+    pull = null; draw();
+  };
+  m.onpointerdown = e => { e.stopPropagation(); if (!e.isPrimary || !looping()) return; m.setPointerCapture(e.pointerId); pull = { A, B }; m.classList.add("drag"); };
+  m.onpointermove = e => { e.stopPropagation(); if (pull && m.classList.contains("drag")) move(e); };
+  m.onpointerup = e => { e.stopPropagation(); end(true); };
+  m.onpointercancel = e => { e.stopPropagation(); end(false); };
 }
-function clearLoop() { A = B = null; loopOn = false; say(""); log("loop", "cleared"); draw(); }
 
 // ---- player
 function select(i, why, state = "H") {
-  quiet(); clearTimeout(aimed); wish = null; ask = -1; A = B = null; loopOn = false; say("");
+  quiet(); clearTimeout(aimed); wish = null; ask = -1; A = B = pull = null; say("");
   audio.pause();
   at = i; st = state;
   const s = songs[i];
@@ -230,7 +246,6 @@ function time() {
   const x = d ? pct(t, d) : "0%";
   put($("fill").style, "width", x); put($("head").style, "left", x);
   $("bar").setAttribute("aria-valuemax", d.toFixed(0)); $("bar").setAttribute("aria-valuenow", t.toFixed(0));
-  put($("stop"), "disabled", at < 0 || (audio.paused && !(audio.currentTime > 0)));
 }
 function draw() {
   if (audio.paused) ask = -1;
@@ -238,23 +253,20 @@ function draw() {
   list();
   put($("tab"), "textContent", show ? show.name : "Open show");
   put($("tab"), "disabled", live);
+  put($("tab"), "title", live ? "Pause the song to change the show" : "Open a show file");
   put($("name"), "textContent", none ? "No show" : songs[at].name);
-  for (const id of ["play", "back", "ahead", "a", "b", "loop"]) $(id).disabled = none;
-  $("next").disabled = none || at + 1 >= songs.length;
+  for (const id of ["stop", "play", "back", "ahead", "loop"]) $(id).disabled = none;
   $("playicon").setAttribute("d", live ? PAUSE : PLAY);
   $("play").title = live ? "Pause" : "Play"; $("play").setAttribute("aria-label", $("play").title);
-  const d = length(), band = d > 0 && A !== null && B !== null && B > A;
-  for (const [id, key, t, word] of [["markA", "a", A, "start"], ["markB", "b", B, "end"]]) {
-    $(id).hidden = !d || t === null;
-    if (d && t !== null) $(id).style.left = pct(t, d);
-    $(key).classList.toggle("on", t !== null);
-    $(key).title = t === null ? `Mark loop ${word} here` : `Loop ${word} ${clock(t)}`; $(key).setAttribute("aria-label", $(key).title);
+  const d = length(), ends = pull ?? { A, B }, band = d > 0 && looping();
+  for (const [id, t] of [["markA", ends.A], ["markB", ends.B]]) {
+    $(id).hidden = !band;
+    if (band) { $(id).style.left = pct(t, d); $(id).dataset.t = clock(t); }
   }
   $("band").hidden = !band;
-  if (band) { $("band").style.left = pct(A, d); $("band").style.width = pct(B - A, d); }
-  $("band").classList.toggle("on", loopOn);
-  $("loop").classList.toggle("on", loopOn);
-  $("unloop").style.visibility = A === null && B === null ? "hidden" : "";   // its place stays: A / B / Loop must not move
+  if (band) { $("band").style.left = pct(ends.A, d); $("band").style.width = pct(ends.B - ends.A, d); }
+  $("loop").classList.toggle("on", band);
+  $("loop").title = band ? "Stop looping" : "Loop a part: drag its ends on the bar";
   time();
 }
 
@@ -267,13 +279,10 @@ $("bar").onpointercancel = () => { drag = null; time(); };
 
 $("play").onclick = () => audio.paused ? play("page") : pause("page");
 $("stop").onclick = stop;
-$("next").onclick = () => { if (at + 1 < songs.length) choose(at + 1); };
 $("back").onclick = () => by(-SKIP, "page");
 $("ahead").onclick = () => by(SKIP, "page");
-$("a").onclick = () => mark("A");
-$("b").onclick = () => mark("B");
 $("loop").onclick = toggleLoop;
-$("unloop").onclick = clearLoop;
+grip("markA", "A"); grip("markB", "B");
 
 // ---- the show
 function use(next) {

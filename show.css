@@ -30,34 +30,36 @@ header { flex: none; display: flex; padding: 6px 12px 0 }
 .ask button { flex: none; padding: 0 12px }
 .ask .yes { background: var(--accent); color: var(--accent-ink) }
 
-#strip { flex: none; background: var(--card); border-top: 1px solid var(--line); padding: 6px 12px calc(2px + env(safe-area-inset-bottom)) }
-#name { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#strip { flex: none; position: relative; margin-top: 30px; background: var(--card); border-top: 1px solid var(--line); padding: 4px 12px calc(2px + env(safe-area-inset-bottom)) }
+#name { position: absolute; left: 12px; top: -31px; height: 31px; max-width: calc(100% - 24px); padding: 0 30px 0 18px; background: var(--card); border: 1px solid var(--line); border-bottom: 0; border-top: 2px solid var(--accent);
+  border-radius: 0 22px 0 0; font-size: 12px; font-weight: 600; line-height: 29px; letter-spacing: .18em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 #time { display: flex; align-items: baseline; gap: 10px }
 #now { font-size: 40px; line-height: 1.1; font-weight: 600 }
 #len { font-size: 16px; color: var(--muted) }
-#bar { height: 44px; display: flex; align-items: flex-end; padding-bottom: 10px; margin: 0 4px; touch-action: none; cursor: pointer }
+#bar { height: 44px; display: flex; align-items: flex-end; padding-bottom: 10px; margin: 0 14px; touch-action: none; cursor: pointer }
 #track { position: relative; width: 100%; height: 16px; background: var(--line) }
 #track > div { position: absolute; top: 0; bottom: 0; pointer-events: none }
 #fill { left: 0; background: #737a86 }
-#band { background: rgba(255, 255, 255, .08) }
-#band.on { background: rgba(255, 255, 255, .28) }
-.mark { width: 2px; margin-left: -1px; background: var(--accent) }
-.mark::before { position: absolute; top: -13px; padding: 0 4px; font-size: 10px; font-weight: 600; line-height: 13px; background: var(--accent); color: var(--accent-ink) }
-#markA::before { content: "A"; left: 0 }
-#markB::before { content: "B"; right: 0 }
+#band { background: rgba(255, 255, 255, .22) }
+#track > .mark { top: -4px; bottom: -4px; width: 10px; background: var(--accent); pointer-events: auto; touch-action: none; cursor: ew-resize }
+#markA { margin-left: -10px }
+.mark::after { content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 2px; background: var(--accent-ink) }
+.mark::before { content: ""; position: absolute; top: -20px; bottom: -8px }   /* where a finger takes the end */
+#markA::before { left: -14px; right: -6px }
+#markB::before { left: -6px; right: -14px }
+#track > .mark.drag::before { content: attr(data-t); inset: auto auto 100% 50%; transform: translate(-50%, -3px); padding: 0 4px; font-size: 12px; font-weight: 600; line-height: 16px; background: var(--accent); color: var(--accent-ink) }
 #track > #head { top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5) }
-.keys { display: flex; align-items: flex-end; gap: 4px }
-.keys button { flex: 1; min-height: 48px }
-#stop, #next { background: #283040 }
+.keys { display: flex; align-items: flex-end; margin-top: 2px }
+.keys button { flex: 1; min-height: 48px; background: #283040 }
+#stop { margin-right: 2px }
+#loop { margin-left: 2px }
+#loop.on { background: #3e4553; box-shadow: inset 0 0 0 1px var(--on-line) }
 #play { flex: 1.8; min-height: 56px; background: var(--accent); color: var(--accent-ink); border-radius: 0 12px 0 0 }
 #play:active:not(:disabled) { background: #c9ced8 }
 #play:disabled { background: #26282d; color: rgba(255, 255, 255, .28) }
-.loops { margin-top: 6px }
-.loops button { min-height: 44px }
-.loops button.on { background: var(--on); box-shadow: inset 0 0 0 1px var(--on-line) }
 .light { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 4px }
 .light input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--accent); touch-action: none }
-.light output { width: 44px; text-align: right; font-size: 14px; color: var(--muted) }
+.light output { width: 50px; text-align: right; font-size: 14px; color: var(--muted) }
 footer { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted) }
 #info { flex: 1 }
 footer button { color: var(--muted); font-size: 13px; padding: 0 10px }

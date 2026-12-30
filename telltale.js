@@ -1,5 +1,5 @@
 // How the show page tells the prop: the iPhone shows it title, artist and album of the page's sound.
-import { log } from "./showlog.js?v=2-1";
+import { log } from "./showlog.js?v=2-2";
 
 const M = navigator.mediaSession;
 export const possible = !!M;
